@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Valkeakoski Quiz</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background:#f6f7fb; color:#111; padding:20px; direction: ltr; }
+    .card { background:white; border-radius:10px; box-shadow:0 6px 18px rgba(20,30,60,0.08); padding:18px; margin:14px 0; }
+    h1 { margin:0 0 6px 0; font-size:20px; }
+    .q { font-weight:600; margin-bottom:8px; }
+    .opts { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
+    button.opt { border:1px solid #d1d6e0; background:#fff; padding:10px; border-radius:8px; text-align:left; cursor:pointer; font-size:14px; }
+    button.opt.selected { background:#eef3ff; border-color:#9bb0ff; }
+    .controls { display:flex; gap:8px; align-items:center; }
+    .btn { padding:8px 12px; border-radius:8px; border:none; cursor:pointer; }
+    .btn.primary { background:#4b7fff; color:#fff; }
+    .btn.ghost { background:transparent; border:1px solid #d1d6e0; }
+    .note { color:#666; font-size:13px; margin-top:8px; }
+    .result { font-weight:700; margin-top:10px; }
+    footer { margin-top:18px; font-size:13px; color:#666; }
+    .answers { margin-top:10px; }
+    .answer-item { margin-bottom:12px; }
+    .question-text { font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Valkeakoski Quiz</h1>
+    <p class="note">Click an option (1–4), then press "Submit answer". During the quiz, the correct answer will not be revealed. After finishing, click "Show score" to see your score and the correct answers (number first, then text).</p>
+  </div>
+
+  <div id="quiz"></div>
+
+  <div class="card" id="controlsCard" style="display:none">
+    <div class="controls">
+      <button id="nextBtn" class="btn primary">Next question</button>
+      <button id="showScoreBtn" class="btn ghost">Show score</button>
+      <button id="restartBtn" class="btn ghost">Restart</button>
+    </div>
+    <div id="feedback" class="note"></div>
+    <div id="finalScore" class="result" style="display:none"></div>
+    <div id="answerList" style="display:none" class="answers"></div>
+  </div>
+
+<script>
+(function(){
+  const questions = [
+    {
+      q: "1) What is Valkeakoski especially known for?",
+      opts: ["Ski resorts", "Paper industry", "Wine production", "Gold mining"],
+      answer: 1
+    },
+    {
+      q: "2) What is one of the famous sports teams from Valkeakoski?",
+      opts: ["Haka football club", "Jokerit ice hockey team", "Oulu rugby club", "Lahti ski team"],
+      answer: 0
+    },
+    {
+      q: "3) How many museums are in Valkeakoski?",
+      opts: ["2", "4", "3", "5"],
+      answer: 2
+    },
+    {
+      q: "4) Which Finnish city is the closest major city to Valkeakoski?",
+      opts: ["Helsinki", "Oulu", "Tampere", "Turku"],
+      answer: 2
+    }
+  ];
+
+  let idx = 0;
+  let selected = null;
+  let score = 0;
+  // store user's selected indices if needed (not required but kept)
+  const userAnswers = Array(questions.length).fill(null);
+
+  const quizEl = document.getElementById('quiz');
+  const controlsCard = document.getElementById('controlsCard');
+  const nextBtn = document.getElementById('nextBtn');
+  const showScoreBtn = document.getElementById('showScoreBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const feedback = document.getElementById('feedback');
+  const finalScore = document.getElementById('finalScore');
+  const answerList = document.getElementById('answerList');
+
+  function renderQuestion(i) {
+    const item = questions[i];
+    quizEl.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const h = document.createElement('div');
+    h.className = 'q';
+    h.textContent = item.q;
+    card.appendChild(h);
+
+    const opts = document.createElement('div');
+    opts.className = 'opts';
+    item.opts.forEach((t, j) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.type = 'button';
+      b.innerText = (j+1) + '.  ' + t;
+      b.dataset.idx = j;
+      b.addEventListener('click', () => {
+        opts.querySelectorAll('.opt').forEach(el=>el.classList.remove('selected'));
+        b.classList.add('selected');
+        selected = j;
+        feedback.textContent = '';
+      });
+      opts.appendChild(b);
+    });
+
+    card.appendChild(opts);
+
+    const submit = document.createElement('div');
+    submit.style.marginTop = '8px';
+    const sbtn = document.createElement('button');
+    sbtn.className = 'btn primary';
+    sbtn.innerText = 'Submit answer';
+    sbtn.addEventListener('click', () => {
+      if (selected === null) { feedback.textContent = 'Please select an option first.'; return; }
+      // record user's answer
+      userAnswers[idx] = selected;
+      if (selected === item.answer) score++;
+      feedback.textContent = 'Answer recorded.';
+      opts.querySelectorAll('.opt').forEach(el=>el.disabled = true);
+      controlsCard.style.display = 'block';
+      if (idx >= questions.length - 1) {
+        nextBtn.style.display = 'none';
+      } else {
+        nextBtn.style.display = '';
+      }
+      selected = null;
+    });
+    submit.appendChild(sbtn);
+    card.appendChild(submit);
+
+    quizEl.appendChild(card);
+  }
+
+  nextBtn.addEventListener('click', () => {
+    if (idx < questions.length - 1) {
+      idx++;
+      selected = null;
+      feedback.textContent = '';
+      finalScore.style.display = 'none';
+      answerList.style.display = 'none';
+      renderQuestion(idx);
+    }
+  });
+
+  showScoreBtn.addEventListener('click', () => {
+    finalScore.style.display = '';
+    finalScore.textContent = `Your score: ${score} out of ${questions.length}`;
+
+    // build the answers list in the requested format: full question, then "Answer: 2) Paper industry"
+    let listHtml = '<h3>Correct Answers:</h3>';
+    questions.forEach((q, i) => {
+      const correctIndex = q.answer; // zero-based
+      const number = correctIndex + 1; // 1-based
+      const text = q.opts[correctIndex];
+      listHtml += '<div class="answer-item">';
+      listHtml += `<div class="question-text">${q.q.replace(/^\d+\)\s*/, '')}</div>`; // remove leading numbering
+      listHtml += `<div>Answer: ${number}) ${text}</div>`;
+      listHtml += '</div>';
+    });
+    answerList.innerHTML = listHtml;
+    answerList.style.display = 'block';
+    // scroll to answers for convenience
+    answerList.scrollIntoView({behavior: 'smooth'});
+  });
+
+  restartBtn.addEventListener('click', () => {
+    idx = 0; selected = null; score = 0;
+    for (let i=0;i<userAnswers.length;i++) userAnswers[i]=null;
+    feedback.textContent = ''; finalScore.style.display = 'none';
+    answerList.style.display = 'none';
+    controlsCard.style.display = 'none';
+    renderQuestion(idx);
+  });
+
+  renderQuestion(0);
+})();
+</script>
+
+<footer>
+  <div>Note: After finishing the quiz, click "Show score" to see the score and correct answers.</div>
+</footer>
+</body>
+</html>
